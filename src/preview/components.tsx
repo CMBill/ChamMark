@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Components } from 'streamdown';
+import { isTauriRuntime, openExternalUrl } from '../desktop/tauri';
 import { MARKDOWN_EXTENSION_PATTERN } from '../files/directory';
 import { basenameOf, resolveFromFile } from '../files/paths';
 import { AssetStoreContext } from './assets';
@@ -26,10 +27,23 @@ type AnyProps = Record<string, any>;
 
 function MarkdownLink({ href, title, children }: AnyProps) {
   const actions = React.useContext(LinkActionsContext);
+  const desktop = isTauriRuntime();
   if (typeof href !== 'string' || href.length === 0) {
     return <span className="md-link-text">{children}</span>;
   }
+  const openInSystem = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    void openExternalUrl(href).catch(() => actions.showNotice('无法打开链接'));
+  };
   if (HTTP_URL.test(href)) {
+    if (desktop) {
+      return (
+        <a href={href} title={title} onClick={openInSystem} onAuxClick={(event) => event.preventDefault()}>
+          {children}
+        </a>
+      );
+    }
     return (
       <a href={href} title={title} target="_blank" rel="noopener noreferrer">
         {children}
@@ -37,6 +51,13 @@ function MarkdownLink({ href, title, children }: AnyProps) {
     );
   }
   if (MAILTO_URL.test(href)) {
+    if (desktop) {
+      return (
+        <a href={href} title={title} onClick={openInSystem} onAuxClick={(event) => event.preventDefault()}>
+          {children}
+        </a>
+      );
+    }
     return (
       <a href={href} title={title}>
         {children}

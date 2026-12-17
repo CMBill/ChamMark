@@ -3,7 +3,7 @@
 /* ------------------------------------------------------------------ */
 
 :root {
-  --font-sans: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', 'Noto Sans CJK SC', 'Noto Sans SC', 'Source Han Sans SC', 'WenQuanYi Micro Hei', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -121,8 +121,23 @@ input {
   border-bottom: 1px solid var(--border);
 }
 
+.sidebar-brand {
+  margin-bottom: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+  letter-spacing: 0.2px;
+}
+
 .sidebar-header .button {
   width: 100%;
+}
+
+.file-list-caption {
+  padding: 4px 10px 6px;
+  color: var(--muted-fg);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .file-list {

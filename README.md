@@ -1,16 +1,55 @@
-# Markdown 预览
+# ChamMark
 
-只做预览的浏览器应用（Chromium）：Vite 7 + React 19 + TypeScript，用
+只做预览的 Markdown 应用：Vite 7 + React 19 + TypeScript，用
 [Streamdown](https://streamdown.ai/) 渲染 Markdown，按顶层块窗口化，支持文首属性、
 GitHub 提示框、KaTeX 数学公式、相对图片、相对链接与页内锚点、页内查找、大纲和亮暗主题。
 
-## 运行
+既可以直接作为浏览器应用运行，也可以用 **Tauri 2** 打包为 Windows / Linux x64 桌面软件。
+
+## 桌面版（Tauri 2）
 
 ```bash
 pnpm install
+pnpm desktop:dev      # 启动 Tauri 开发窗口（Vite 开发服务器 5173）
+pnpm desktop:build    # 构建当前平台的安装包
+```
+
+- **Windows x64**：`src-tauri/target/release/bundle/nsis/ChamMark_<version>_x64-setup.exe`
+- **Linux x64**：`src-tauri/target/release/bundle/deb/*.deb` 与
+  `src-tauri/target/release/bundle/appimage/*.AppImage`
+
+Linux 构建需要在 Linux 机器（或 WSL2 / CI）上进行，并安装依赖：
+
+```bash
+sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
+  libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf file build-essential
+```
+
+`.github/workflows/build.yml` 会在 `windows-latest` 与 `ubuntu-22.04` 上分别构建并上传
+NSIS 安装包与 deb / AppImage。
+
+### 桌面版特性
+
+- **原生目录选择**：工具栏「打开文件夹」通过 Rust 端 `dialog` 选择目录，再经 IPC 按根目录令牌
+  读取，渲染层使用与 `FileSystemDirectoryHandle` 同形的代理句柄，越界路径和符号链接逃逸会被
+  后端拒绝。
+- **文件关联**：安装后在 Windows / Linux（deb）上双击 `.md`、`.markdown` 文件会用 ChamMark
+  打开。以关联方式打开时，内部以该文件所在目录为读取根（用于解析相对图片和相对链接），
+  但侧栏只显示「当前文件」，不会列出父目录内容；点击「打开文件夹」后恢复完整目录列表。
+- **单实例**：程序已运行时再次双击 `.md`，新启动的实例会把文件转交给已有窗口并聚焦，不会开
+  第二个窗口。
+- **拖放打开**：把 `.md` / `.markdown` 文件拖进窗口即可打开（同样为单文件侧栏模式）。
+- **外部链接**：`http(s)://` 与 `mailto:` 链接通过系统默认浏览器 / 邮件客户端打开，其他协议
+  被拒绝。
+- AppImage 不会自动向系统注册 MIME 关联；需要文件关联时请安装 deb，或使用 AppImageLauncher
+  等工具做桌面集成。暂不内置中文字体，使用系统字体（字体栈已包含 Noto Sans CJK、文泉驿等）。
+
+## 浏览器版
+
+```bash
 pnpm dev          # http://localhost:5173/
-pnpm test         # vitest 单测
-pnpm build        # 类型检查 + 生产构建
+pnpm test         # vitest 单测（含 Tauri 桥接的 mock 测试）
+pnpm build        # 类型检查 + 前端构建
 pnpm fixtures     # 重新生成 fixtures/long.md 与 fixtures/large.md
 ```
 
@@ -39,16 +78,13 @@ pnpm fixtures     # 重新生成 fixtures/long.md 与 fixtures/large.md
 - `long.md`：1000 个顶层块，末尾段落含标记词 `QUARTZ-END-42`，末尾标题为 `末尾标题`。
 - `large.md`：超过 512000 字符，用于验证大文件提示。
 
-生产构建不走夹具：Chrome 调用 `window.showDirectoryPicker({ mode: 'read' })`，其他环境
-使用 `webkitdirectory` 目录选择回退。用真实选择器打开 `fixtures/` 目录后，文件列表、读取和
-图片加载应与夹具模式一致。
-
 ## 目录
 
 ```
 src/
   main.tsx                 入口，引入 KaTeX 样式与全局 CSS
-  App.tsx                  侧栏、工具栏、文件/主题/查找/大纲状态
+  App.tsx                  侧栏、工具栏、文件/主题/查找/大纲状态、Tauri 启动文件与拖放
+  desktop/tauri.ts         Tauri 桥接：目录代理句柄、IPC 命令、事件监听
   files/directory.ts       打开目录、递归列 .md、按段读文件
   files/inputDirectory.ts  webkitdirectory 回退：把 FileList 包装成只读目录句柄
   files/paths.ts           相对 URL 与路径归一化，拒绝逃出根与协议
@@ -68,8 +104,15 @@ src/
   preview/find.tsx         查找栏与 CSS Custom Highlight
   preview/outline.tsx      大纲面板
   preview/markdown.css     主题变量、应用布局与 .markdown-content 样式
-fixtures/                  夹具
-scripts/make-fixtures.mjs  生成 long.md、large.md
+src-tauri/
+  Cargo.toml                Rust 依赖与包信息
+  tauri.conf.json           窗口、CSP、打包与文件关联配置
+  tauri.windows.conf.json   Windows 目标：nsis
+  tauri.linux.conf.json     Linux 目标：deb + appimage
+  capabilities/default.json 仅授予 core:default
+  src/lib.rs                目录/文件读取命令、路径校验、单实例、启动参数
+fixtures/                   夹具
+scripts/make-fixtures.mjs   生成 long.md、large.md
 ```
 
 ## 说明

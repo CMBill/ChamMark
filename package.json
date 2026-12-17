@@ -1,18 +1,23 @@
 {
-  "name": "md-viewer",
+  "name": "chammark",
   "private": true,
   "version": "0.1.0",
+  "description": "ChamMark - read-only Markdown previewer",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "fixtures": "node scripts/make-fixtures.mjs"
+    "fixtures": "node scripts/make-fixtures.mjs",
+    "tauri": "tauri",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build"
   },
   "dependencies": {
     "@streamdown/cjk": "1.0.6",
     "@streamdown/math": "1.1.0",
+    "@tauri-apps/api": "2.13.0",
     "katex": "0.19.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -21,6 +26,7 @@
     "yaml": "2.8.1"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
     "@types/hast": "^3.0.5",
     "@types/mdast": "^4.0.4",
     "@types/react": "19.3.4",

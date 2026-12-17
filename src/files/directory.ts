@@ -1,4 +1,5 @@
 // Directory opening, recursive Markdown listing, and file reads.
+import { isTauriRuntime, pickTauriDirectory } from '../desktop/tauri';
 import { pickDirectoryInput } from './inputDirectory';
 
 export const MARKDOWN_EXTENSION_PATTERN = /\.(?:md|markdown)$/i;
@@ -37,6 +38,9 @@ export async function pickDirectory(): Promise<FileSystemDirectoryHandle | null>
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('fixture')) {
     const { createFixtureDirectory } = await import('../dev/fixtureDirectory');
     return createFixtureDirectory();
+  }
+  if (isTauriRuntime()) {
+    return pickTauriDirectory();
   }
   if (hasNativeChromeDirectoryPicker()) {
     return window.showDirectoryPicker({ mode: 'read' });

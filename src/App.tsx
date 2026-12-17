@@ -1,10 +1,20 @@
 import React from 'react';
+import {
+  directoryHandleFromOpenFile,
+  drainPendingOpenFiles,
+  isTauriRuntime,
+  listenFileDrop,
+  listenOpenFileSignal,
+  openDroppedFile,
+  type TauriOpenFilePayload,
+} from './desktop/tauri';
 import { listMarkdownFiles, pickDirectory, readFileByPath } from './files/directory';
 import { Preview } from './preview/Preview';
 
 export type Theme = 'light' | 'dark';
 
 type Notice = { id: number; text: string };
+type SourceMode = 'folder' | 'file' | null;
 
 export type AppProps = {
   initialTheme?: Theme;
@@ -21,6 +31,7 @@ export default function App({ initialTheme = 'light' }: AppProps) {
   const [findOpen, setFindOpen] = React.useState(false);
   const [findFocusNonce, setFindFocusNonce] = React.useState(0);
   const [outlineOpen, setOutlineOpen] = React.useState(false);
+  const [mode, setMode] = React.useState<SourceMode>(null);
 
   const loadTokenRef = React.useRef(0);
   const noticeIdRef = React.useRef(0);
@@ -28,6 +39,8 @@ export default function App({ initialTheme = 'light' }: AppProps) {
   directoryRef.current = directory;
   const selectedPathRef = React.useRef<string | null>(null);
   selectedPathRef.current = selectedPath;
+  const modeRef = React.useRef<SourceMode>(null);
+  modeRef.current = mode;
 
   React.useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -59,7 +72,11 @@ export default function App({ initialTheme = 'light' }: AppProps) {
     try {
       const list = await listMarkdownFiles(handle);
       loadTokenRef.current += 1;
+      directoryRef.current = handle;
+      selectedPathRef.current = null;
+      modeRef.current = 'folder';
       setDirectory(handle);
+      setMode('folder');
       setFiles(list);
       setSelectedPath(null);
       setContent(null);
@@ -87,6 +104,7 @@ export default function App({ initialTheme = 'light' }: AppProps) {
       selectedPathRef.current = path;
       setSelectedPath(path);
       setContent(text);
+      if (modeRef.current === 'file') setFiles([path]);
       setFindOpen(false);
       setOutlineOpen(false);
       setSidebarOpen(false);
@@ -96,6 +114,98 @@ export default function App({ initialTheme = 'light' }: AppProps) {
       showNotice('无法读取该文件');
     }
   }, [showNotice]);
+
+  // Open a file coming from Tauri (file association, second instance or drop)
+  // without listing its parent folder in the sidebar.
+  const openTauriPayload = React.useCallback(async (payload: TauriOpenFilePayload) => {
+    const handle = directoryHandleFromOpenFile(payload);
+    const token = ++loadTokenRef.current;
+    try {
+      const file = await readFileByPath(handle, payload.filePath);
+      const text = await file.text();
+      if (token !== loadTokenRef.current) return;
+      directoryRef.current = handle;
+      selectedPathRef.current = payload.filePath;
+      modeRef.current = 'file';
+      setDirectory(handle);
+      setMode('file');
+      setFiles([payload.filePath]);
+      setSelectedPath(payload.filePath);
+      setContent(text);
+      setFindOpen(false);
+      setOutlineOpen(false);
+      setSidebarOpen(false);
+      setNotice(null);
+    } catch {
+      if (token !== loadTokenRef.current) return;
+      showNotice('无法读取该文件');
+    }
+  }, [showNotice]);
+
+  React.useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    const drain = async () => {
+      try {
+        const pending = await drainPendingOpenFiles();
+        if (disposed || pending.length === 0) return;
+        void openTauriPayload(pending[pending.length - 1]);
+      } catch {
+        // Ignore IPC failures on startup; the user can still open a folder.
+      }
+    };
+    const setup = async () => {
+      try {
+        const off = await listenOpenFileSignal(() => {
+          void drain();
+        });
+        if (disposed) {
+          off();
+          return;
+        }
+        unlisten = off;
+      } catch {
+        // Listener setup failed; still try to drain once.
+      }
+      await drain();
+    };
+    void setup();
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [openTauriPayload]);
+
+  React.useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void listenFileDrop((paths) => {
+      void (async () => {
+        for (const path of paths) {
+          try {
+            const payload = await openDroppedFile(path);
+            if (disposed) return;
+            void openTauriPayload(payload);
+            return;
+          } catch {
+            // Try the next dropped path; non-Markdown files are rejected by the backend.
+          }
+        }
+        if (!disposed) showNotice('只能打开 Markdown 文件');
+      })();
+    })
+      .then((off) => {
+        if (disposed) off();
+        else unlisten = off;
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [openTauriPayload, showNotice]);
 
   const handleOpenFileFromPreview = React.useCallback(
     (path: string) => {
@@ -144,6 +254,7 @@ export default function App({ initialTheme = 'light' }: AppProps) {
     <div className="app">
       <aside className="sidebar" data-open={sidebarOpen ? 'true' : 'false'}>
         <div className="sidebar-header">
+          <div className="sidebar-brand">ChamMark</div>
           <button type="button" className="button primary" onClick={() => void openFolder()}>
             打开文件夹
           </button>
@@ -151,24 +262,29 @@ export default function App({ initialTheme = 'light' }: AppProps) {
         <nav className="file-list" aria-label="Markdown 文件">
           {directory === null ? (
             <div className="file-list-empty">尚未打开文件夹</div>
-          ) : files.length === 0 ? (
-            <div className="file-list-empty">没有 Markdown 文件</div>
           ) : (
-            <ul>
-              {files.map((path) => (
-                <li key={path}>
-                  <button
-                    type="button"
-                    className="file-item"
-                    data-active={path === selectedPath ? 'true' : undefined}
-                    title={path}
-                    onClick={() => void openFile(path)}
-                  >
-                    {path}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              {mode === 'file' && <div className="file-list-caption">当前文件</div>}
+              {files.length === 0 ? (
+                <div className="file-list-empty">没有 Markdown 文件</div>
+              ) : (
+                <ul>
+                  {files.map((path) => (
+                    <li key={path}>
+                      <button
+                        type="button"
+                        className="file-item"
+                        data-active={path === selectedPath ? 'true' : undefined}
+                        title={path}
+                        onClick={() => void openFile(path)}
+                      >
+                        {path}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </nav>
       </aside>
