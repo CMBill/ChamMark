@@ -1,19 +1,19 @@
 import React from 'react';
-import { findMatchRanges } from './findRanges';
+import { findMatchRanges, locateMatch, type TextPiece } from './findRanges';
 import { MARKDOWN_CONTENT, type MarkdownWindow } from './window';
 
 const SEARCH_DEBOUNCE_MS = 120;
 const SKIP_ANCESTOR_SELECTOR = 'svg, script, style, template, .katex-mathml';
+const CODE_LINE_SELECTOR = '.md-code-line';
 const HIGHLIGHT_ALL = 'md-find';
 const HIGHLIGHT_CURRENT = 'md-find-current';
 
-function isExcludedText(text: Text, root: HTMLElement): boolean {
-  const parent = text.parentElement;
-  if (!parent || !root.contains(parent)) return true;
-  if (parent.closest(SKIP_ANCESTOR_SELECTOR)) return true;
-  // Text inside a closed <details> is only searchable when it belongs to the
-  // details element's direct <summary>.
-  let current: Element | null = parent;
+function isExcludedElement(element: Element, root: HTMLElement): boolean {
+  if (!root.contains(element)) return true;
+  if (element.closest(SKIP_ANCESTOR_SELECTOR)) return true;
+  // Content inside a closed <details> is only searchable when it belongs to
+  // the details element's direct <summary>.
+  let current: Element | null = element;
   while (current && current !== root) {
     const parentElement: Element | null = current.parentElement;
     if (parentElement && parentElement.tagName === 'DETAILS' && !parentElement.hasAttribute('open')) {
@@ -25,16 +25,61 @@ function isExcludedText(text: Text, root: HTMLElement): boolean {
   return false;
 }
 
+function isExcludedText(text: Text, root: HTMLElement): boolean {
+  const parent = text.parentElement;
+  if (!parent) return true;
+  return isExcludedElement(parent, root);
+}
+
+type RangeTextPiece = TextPiece & { node: Text };
+
+function pushCodeLineRanges(doc: Document, pieces: RangeTextPiece[], query: string, ranges: Range[]): void {
+  const joined = pieces.map((piece) => piece.node.nodeValue ?? '').join('');
+  for (const match of findMatchRanges(joined, query)) {
+    const located = locateMatch(pieces, match);
+    if (!located) continue;
+    const range = doc.createRange();
+    range.setStart(pieces[located.startPiece].node, located.startOffset);
+    range.setEnd(pieces[located.endPiece].node, located.endOffset);
+    if (range.getClientRects().length === 0) continue;
+    ranges.push(range);
+  }
+}
+
 /** Collect visible, non-overlapping text matches within `container`. */
 export function findPreviewRanges(container: HTMLElement, query: string): Range[] {
   if (!query.trim()) return [];
   const doc = container.ownerDocument;
   const walker = doc.createTreeWalker(container, NodeFilter.SHOW_TEXT);
   const ranges: Range[] = [];
+  const handled = new WeakSet<Text>();
+  const processedLines = new WeakSet<Element>();
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node as Text;
-    if (isExcludedText(text, container)) continue;
-    for (const match of findMatchRanges(text.nodeValue ?? '', query)) {
+    if (handled.has(text) || isExcludedText(text, container)) continue;
+    const line = text.parentElement?.closest(CODE_LINE_SELECTOR) ?? null;
+    if (line && container.contains(line)) {
+      // Search each highlighted code line as one logical string so a query can
+      // span several token spans, then map the match back to a DOM Range.
+      if (processedLines.has(line)) continue;
+      processedLines.add(line);
+      const pieces: RangeTextPiece[] = [];
+      let offset = 0;
+      const lineWalker = doc.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+      for (let lineNode = lineWalker.nextNode(); lineNode; lineNode = lineWalker.nextNode()) {
+        const pieceNode = lineNode as Text;
+        if (isExcludedText(pieceNode, container)) continue;
+        const value = pieceNode.nodeValue ?? '';
+        if (value.length === 0) continue;
+        pieces.push({ node: pieceNode, start: offset, end: offset + value.length });
+        offset += value.length;
+        handled.add(pieceNode);
+      }
+      if (pieces.length > 0) pushCodeLineRanges(doc, pieces, query, ranges);
+      continue;
+    }
+    const value = text.nodeValue ?? '';
+    for (const match of findMatchRanges(value, query)) {
       const range = doc.createRange();
       range.setStart(text, match.start);
       range.setEnd(text, match.end);

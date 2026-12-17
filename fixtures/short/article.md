@@ -19,7 +19,7 @@
 | delta | 4 | 第四行数据也保持较长的说明文字，验证横向滚动时对齐正常 | 还有更多列内容用于测试表格宽度 |
 | epsilon | 5 | 第五行数据继续加长，确保最右侧一列需要横向滚动才能看到 | 最后一列也写得更长一些 |
 
-行内公式：$$E = mc^2$$ 放在段落中，而单美元 $x$ 保持普通文本。
+行内公式：$x$、$E = mc^2$，段落内 $$a + b = c$$；行内代码 `$notMath$` 与转义 \$ 保持文本。
 
 $$
 \int_0^1 x^2 \, dx = \frac{1}{3}
@@ -164,8 +164,13 @@ $$
 <h3 id="custom">自定义锚点标题</h3>
 
 ```ts
-const greeting: string = 'hello';
-console.log(greeting);
+const greeting: string = 'hello $x$';
+
+console.log(greeting); // 注释里的 $x$ 也不解析
+```
+
+```unknown-lang
+没有语法定义的语言保持纯文本。
 ```
 
 <details>

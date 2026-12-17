@@ -707,6 +707,19 @@ input {
   white-space: pre;
 }
 
+.markdown-content .md-code-line {
+  display: block;
+  min-height: 24px;
+}
+
+.markdown-content .md-code-token {
+  color: var(--md-code-token-light, var(--code-fg));
+}
+
+:root[data-theme='dark'] .markdown-content .md-code-token {
+  color: var(--md-code-token-dark, var(--md-code-token-light, var(--code-fg)));
+}
+
 /* Tables */
 .markdown-content .md-table-scroll {
   margin-block: 16px;

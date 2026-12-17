@@ -1,9 +1,12 @@
 import React from 'react';
+import type { HighlightResult } from '@streamdown/code';
 import type { Components } from 'streamdown';
 import { isTauriRuntime, openExternalUrl } from '../desktop/tauri';
 import { MARKDOWN_EXTENSION_PATTERN } from '../files/directory';
 import { basenameOf, resolveFromFile } from '../files/paths';
 import { AssetStoreContext } from './assets';
+import { readCodeBlock } from './codeText';
+import { useCodeHighlight } from './useCodeHighlight';
 
 export type LinkActions = {
   filePath: string;
@@ -171,23 +174,43 @@ function MarkdownCode({ children, className, title }: AnyProps) {
   );
 }
 
+type CodeToken = HighlightResult['tokens'][number][number];
+
+function codeTokenStyle(token: CodeToken): React.CSSProperties | undefined {
+  const light = token.htmlStyle?.color ?? token.color;
+  const dark = token.htmlStyle?.['--shiki-dark'] ?? light;
+  const variables: Record<string, string> = {};
+  if (light) variables['--md-code-token-light'] = light;
+  if (dark) variables['--md-code-token-dark'] = dark;
+  return Object.keys(variables).length > 0 ? (variables as React.CSSProperties) : undefined;
+}
+
+function highlightedCodeLines(result: HighlightResult): React.ReactNode {
+  return result.tokens.map((line, lineIndex) => {
+    const hasContent = line.some((token) => token.content.length > 0);
+    return (
+      <span key={lineIndex} className="md-code-line">
+        {hasContent
+          ? line.map((token, tokenIndex) => (
+            <span key={tokenIndex} className="md-code-token" style={codeTokenStyle(token)}>
+              {token.content}
+            </span>
+          ))
+          : '\n'}
+      </span>
+    );
+  });
+}
+
 function MarkdownPre({ children }: AnyProps) {
-  const candidates = Array.isArray(children) ? children : [children];
-  let language = 'text';
-  for (const candidate of candidates) {
-    if (!React.isValidElement(candidate)) continue;
-    const className = (candidate.props as { className?: unknown }).className;
-    if (typeof className !== 'string') continue;
-    const match = /(?:^|\s)language-([\w#+.-]+)/.exec(className);
-    if (match) {
-      language = match[1];
-      break;
-    }
-  }
+  const { language, code } = readCodeBlock(children);
+  const highlighted = useCodeHighlight(language, code);
   return (
     <div className="md-code-block" data-language={language}>
       <span className="md-code-lang">{language}</span>
-      <pre>{children}</pre>
+      <pre>
+        <code>{highlighted ? highlightedCodeLines(highlighted) : code}</code>
+      </pre>
     </div>
   );
 }

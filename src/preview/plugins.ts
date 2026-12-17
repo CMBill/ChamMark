@@ -59,7 +59,7 @@ export const markdownCjk: CjkPlugin = {
   remarkPluginsAfter: [...cjk.remarkPluginsAfter.slice(0, -1), [cjkStrikethrough, strictTildes]],
 };
 
-// Only `$$…$$` is math; `$x$` stays plain text.
-export const math: MathPlugin = createMathPlugin({ singleDollarTextMath: false });
+// Both `$x$` and `$$…$$` are math.
+export const math: MathPlugin = createMathPlugin({ singleDollarTextMath: true });
 
 export const markdownRemarkPlugins: Pluggable[] = [...remarkPluginsWithoutSingleTilde, remarkAlerts];

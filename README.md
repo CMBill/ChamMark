@@ -2,7 +2,8 @@
 
 只做预览的 Markdown 应用：Vite 7 + React 19 + TypeScript，用
 [Streamdown](https://streamdown.ai/) 渲染 Markdown，按顶层块窗口化，支持文首属性、
-GitHub 提示框、KaTeX 数学公式、相对图片、相对链接与页内锚点、页内查找、大纲和亮暗主题。
+GitHub 提示框、代码高亮、KaTeX 数学公式（`$x$` 与 `$$…$$`）、相对图片、相对链接与页内锚点、
+页内查找、大纲和亮暗主题。
 
 既可以直接作为浏览器应用运行，也可以用 **Tauri 2** 打包为 Windows / Linux x64 桌面软件。
 
@@ -70,8 +71,8 @@ pnpm fixtures     # 重新生成 fixtures/long.md 与 fixtures/large.md
 开发服务器地址带 `?fixture` 时（`http://localhost:5173/?fixture`），点「打开文件夹」会得到
 基于 `fixtures/` 的内存目录句柄，不弹系统选择器：
 
-- `short/article.md`：公式、提示框、任务列表、表格、代码围栏、`<details>`、相对链接、
-  页内锚点，以及列表末尾需要滚动到附近才加载的图片。
+- `short/article.md`：行内与块级公式、提示框、任务列表、表格、带语法高亮的代码围栏与未知语言围栏、
+  `<details>`、相对链接、页内锚点，以及列表末尾需要滚动到附近才加载的图片。
 - `short/other.md`：相对链接跳转目标，包含一张缺失图片用于验证失败回退。
 - `frontmatter.md`：YAML 映射文首属性表。
 - `unsafe.md`：脚本、iframe、video、事件属性、`javascript:` 链接等不安全输入。
@@ -93,9 +94,12 @@ src/
   preview/MarkdownView.tsx 文首属性 + Streamdown 配置
   preview/frontmatter.ts   文首解析
   preview/plugins.ts       remarkAlerts、GFM/CJK 单波浪线包装、数学插件
+  preview/codeText.ts      围栏语言与代码原文提取
+  preview/codeHighlight.ts Shiki 高亮实例（按需加载）
+  preview/useCodeHighlight.ts  代码块异步高亮 hook
   preview/policy.ts        URL / input / 宽高策略（raw 之后、sanitize 之前）
   preview/schema.ts        rehype-sanitize schema
-  preview/components.tsx   a、img、code、pre、table、blockquote
+  preview/components.tsx   a、img、code、高亮 pre、table、blockquote
   preview/assets.ts        AssetStore：IntersectionObserver、blob URL 生命周期
   preview/window.ts        MarkdownWindow、blockKey、estimateHeight
   preview/WindowedBlock.tsx
@@ -117,6 +121,9 @@ scripts/make-fixtures.mjs   生成 long.md、large.md
 
 ## 说明
 
-- 第一版不做 Mermaid、代码高亮、`$x$` 行内公式（只认 `$$…$$`）、音视频、`srcset`、
-  脚注等；围栏显示为带语言名的等宽文本。
+- 代码围栏用 `@streamdown/code` 的 Shiki 高亮器按需高亮，随主题在 GitHub Light / GitHub Dark 间切换；
+  语言名别名可用，没有语法定义的语言和未加载完成时显示为带语言名的等宽文本。不显示行号、复制或下载按钮。
+- 行内公式按 remark-math 规则配对单美元符号，`$x$`、`$a^2+b^2=c^2$` 都会渲染；行内代码和围栏代码不解析公式。
+  价格等文本里的美元符号用 `\$` 转义（`$5 和 $10` 会被当成一个公式）。
+- 暂不包含 Mermaid、音视频、`srcset`、脚注等。
 - 从 OpenChamber 改编的代码保留了 MIT 版权声明，见 `THIRD_PARTY_NOTICES.md`。

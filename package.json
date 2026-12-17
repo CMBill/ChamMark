@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@streamdown/cjk": "1.0.6",
+    "@streamdown/code": "2.0.1",
     "@streamdown/math": "1.1.0",
     "@tauri-apps/api": "2.13.0",
     "katex": "0.19.1",

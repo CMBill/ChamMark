@@ -3,6 +3,43 @@
 // Triapitsyn — MIT License, see THIRD_PARTY_NOTICES.md.
 
 export type MatchRange = { start: number; end: number };
+export type TextPiece = { start: number; end: number };
+export type PieceMatch = {
+  startPiece: number;
+  startOffset: number;
+  endPiece: number;
+  endOffset: number;
+};
+
+/**
+ * Map a match in concatenated text back to offsets within adjacent pieces
+ * (for example, the token spans that make up one highlighted code line).
+ */
+export const locateMatch = (pieces: readonly TextPiece[], match: MatchRange): PieceMatch | null => {
+  let startPiece = -1;
+  let endPiece = -1;
+  for (let index = 0; index < pieces.length; index += 1) {
+    const piece = pieces[index];
+    if (match.start >= piece.start && match.start < piece.end) {
+      startPiece = index;
+      break;
+    }
+  }
+  for (let index = 0; index < pieces.length; index += 1) {
+    const piece = pieces[index];
+    if (match.end > piece.start && match.end <= piece.end) {
+      endPiece = index;
+      break;
+    }
+  }
+  if (startPiece < 0 || endPiece < startPiece) return null;
+  return {
+    startPiece,
+    startOffset: match.start - pieces[startPiece].start,
+    endPiece,
+    endOffset: match.end - pieces[endPiece].start,
+  };
+};
 
 /**
  * Find non-overlapping matches of `query` in `text`, ignoring case and trimming
