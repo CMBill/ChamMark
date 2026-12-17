@@ -4,7 +4,7 @@ import { MARKDOWN_CONTENT, type MarkdownWindow } from './window';
 
 const SEARCH_DEBOUNCE_MS = 120;
 const SKIP_ANCESTOR_SELECTOR = 'svg, script, style, template, .katex-mathml';
-const CODE_LINE_SELECTOR = '.md-code-line';
+const SEARCH_LINE_SELECTOR = '.md-code-line, .source-line';
 const HIGHLIGHT_ALL = 'md-find';
 const HIGHLIGHT_CURRENT = 'md-find-current';
 
@@ -57,10 +57,10 @@ export function findPreviewRanges(container: HTMLElement, query: string): Range[
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node as Text;
     if (handled.has(text) || isExcludedText(text, container)) continue;
-    const line = text.parentElement?.closest(CODE_LINE_SELECTOR) ?? null;
+    const line = text.parentElement?.closest(SEARCH_LINE_SELECTOR) ?? null;
     if (line && container.contains(line)) {
-      // Search each highlighted code line as one logical string so a query can
-      // span several token spans, then map the match back to a DOM Range.
+      // Search each highlighted code/source line as one logical string so a
+      // query can span token spans, then map the match back to a DOM Range.
       if (processedLines.has(line)) continue;
       processedLines.add(line);
       const pieces: RangeTextPiece[] = [];
@@ -92,7 +92,7 @@ export function findPreviewRanges(container: HTMLElement, query: string): Range[
 
 type FindBarProps = {
   scrollerRef: React.RefObject<HTMLDivElement | null>;
-  blockWindow: MarkdownWindow;
+  blockWindow?: MarkdownWindow;
   focusNonce: number;
   onClose: () => void;
 };
@@ -161,8 +161,9 @@ export function FindBar({ scrollerRef, blockWindow, focusNonce, onClose }: FindB
   }, [ranges, index]);
 
   // Take the global hold while the find bar is open; scan after mutations settle.
+  // Source view has no windowed blocks, so `blockWindow` is optional there.
   React.useEffect(() => {
-    const release = blockWindow.hold(undefined);
+    const release = blockWindow?.hold(undefined);
     const container = scrollerRef.current?.querySelector<HTMLElement>(`[${MARKDOWN_CONTENT}]`);
     let observer: MutationObserver | null = null;
     if (container) {
@@ -179,7 +180,7 @@ export function FindBar({ scrollerRef, blockWindow, focusNonce, onClose }: FindB
         clearTimeout(timerRef.current);
         timerRef.current = null;
       }
-      release();
+      release?.();
     };
   }, [blockWindow, scheduleScan, scrollerRef]);
 

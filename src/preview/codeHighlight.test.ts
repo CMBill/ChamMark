@@ -45,4 +45,13 @@ describe('codeHighlighter', () => {
     });
     expect(cached).toBe(result);
   });
+
+  test('highlights Markdown source line-for-line', async () => {
+    const code = '# 标题\n\n- 列表 **粗体** 和 `code`\n\n```ts\nconst x = 1;\n```';
+    const result = await highlight(code, 'markdown');
+    expect(result.tokens).toHaveLength(code.split('\n').length);
+    expect(result.tokens.map((line) => line.map((token) => token.content).join('')).join('\n')).toBe(code);
+    const tokens = result.tokens.flat();
+    expect(tokens.some((token) => Boolean(token.htmlStyle?.color))).toBe(true);
+  });
 });

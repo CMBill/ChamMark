@@ -3,7 +3,7 @@
 只做预览的 Markdown 应用：Vite 7 + React 19 + TypeScript，用
 [Streamdown](https://streamdown.ai/) 渲染 Markdown，按顶层块窗口化，支持文首属性、
 GitHub 提示框、代码高亮、KaTeX 数学公式（`$x$` 与 `$$…$$`）、相对图片、相对链接与页内锚点、
-页内查找、大纲和亮暗主题。
+页内查找、大纲、源码/预览切换和亮暗主题。
 
 既可以直接作为浏览器应用运行，也可以用 **Tauri 2** 打包为 Windows / Linux x64 桌面软件。
 
@@ -84,19 +84,24 @@ pnpm fixtures     # 重新生成 fixtures/long.md 与 fixtures/large.md
 ```
 src/
   main.tsx                 入口，引入 KaTeX 样式与全局 CSS
-  App.tsx                  侧栏、工具栏、文件/主题/查找/大纲状态、Tauri 启动文件与拖放
+  App.tsx                  侧栏、工具栏、文件/主题/视图/查找/大纲状态、Tauri 启动文件与拖放
   desktop/tauri.ts         Tauri 桥接：目录代理句柄、IPC 命令、事件监听
   files/directory.ts       打开目录、递归列 .md、按段读文件
   files/inputDirectory.ts  webkitdirectory 回退：把 FileList 包装成只读目录句柄
   files/paths.ts           相对 URL 与路径归一化，拒绝逃出根与协议
   dev/fixtureDirectory.ts  dev-only 夹具目录句柄
   preview/Preview.tsx      滚动容器、大文件提示、错误边界、清理
+  preview/SourceView.tsx   只读原文视图、源码高亮与源码内查找
   preview/MarkdownView.tsx 文首属性 + Streamdown 配置
   preview/frontmatter.ts   文首解析
   preview/plugins.ts       remarkAlerts、GFM/CJK 单波浪线包装、数学插件
   preview/codeText.ts      围栏语言与代码原文提取
   preview/codeHighlight.ts Shiki 高亮实例（按需加载）
+  preview/highlightClient.ts  共享的按需高亮器加载入口
   preview/useCodeHighlight.ts  代码块异步高亮 hook
+  preview/codeTokens.tsx   高亮 token 行渲染与主题变量
+  preview/sourceFences.ts  源码围栏扫描与逐行高亮覆盖
+  preview/useSourceHighlight.ts  源码 Markdown 与围栏异步高亮 hook
   preview/policy.ts        URL / input / 宽高策略（raw 之后、sanitize 之前）
   preview/schema.ts        rehype-sanitize schema
   preview/components.tsx   a、img、code、高亮 pre、table、blockquote
@@ -121,9 +126,15 @@ scripts/make-fixtures.mjs   生成 long.md、large.md
 
 ## 说明
 
+- GitHub 提示框按 GitHub 主题样式渲染：彩色左边框、Octicon 图标和 `Note` / `Tip` / `Important` / `Warning` / `Caution` 标题，
+  支持嵌套提示框并跟随亮暗主题。
 - 代码围栏用 `@streamdown/code` 的 Shiki 高亮器按需高亮，随主题在 GitHub Light / GitHub Dark 间切换；
   语言名别名可用，没有语法定义的语言和未加载完成时显示为带语言名的等宽文本。不显示行号、复制或下载按钮。
 - 行内公式按 remark-math 规则配对单美元符号，`$x$`、`$a^2+b^2=c^2$` 都会渲染；行内代码和围栏代码不解析公式。
   价格等文本里的美元符号用 `\$` 转义（`$5 和 $10` 会被当成一个公式）。
+- 工具栏的「源码」/「预览」按钮在只读原文和渲染预览之间切换。源码视图显示包括文首属性、公式定界符和围栏标记在内的完整原文，
+  使用等宽字体并自动换行，支持现有查找但不提供大纲；切回预览时保留之前的滚动位置和 `<details>` 展开状态。
+- 源码模式用同一 Shiki 高亮器着色 Markdown 语法，并把顶层围栏内的代码按声明的语言着色（未知语言、外围栏和超过 512000 字符的大文件保持纯文本）；
+  引用或列表项里的嵌套围栏只应用 Markdown 基础着色，文首 YAML 不单独按 YAML 高亮。
 - 暂不包含 Mermaid、音视频、`srcset`、脚注等。
 - 从 OpenChamber 改编的代码保留了 MIT 版权声明，见 `THIRD_PARTY_NOTICES.md`。

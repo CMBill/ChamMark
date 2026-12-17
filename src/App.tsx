@@ -10,11 +10,13 @@ import {
 } from './desktop/tauri';
 import { listMarkdownFiles, pickDirectory, readFileByPath } from './files/directory';
 import { Preview } from './preview/Preview';
+import { SourceView } from './preview/SourceView';
 
 export type Theme = 'light' | 'dark';
 
 type Notice = { id: number; text: string };
 type SourceMode = 'folder' | 'file' | null;
+type ViewMode = 'preview' | 'source';
 
 export type AppProps = {
   initialTheme?: Theme;
@@ -32,6 +34,8 @@ export default function App({ initialTheme = 'light' }: AppProps) {
   const [findFocusNonce, setFindFocusNonce] = React.useState(0);
   const [outlineOpen, setOutlineOpen] = React.useState(false);
   const [mode, setMode] = React.useState<SourceMode>(null);
+  const [viewMode, setViewMode] = React.useState<ViewMode>('preview');
+  const sourceMode = viewMode === 'source';
 
   const loadTokenRef = React.useRef(0);
   const noticeIdRef = React.useRef(0);
@@ -250,6 +254,12 @@ export default function App({ initialTheme = 'light' }: AppProps) {
     setTheme((current) => (current === 'dark' ? 'light' : 'dark'));
   }, []);
 
+  const toggleViewMode = React.useCallback(() => {
+    setFindOpen(false);
+    setOutlineOpen(false);
+    setViewMode((current) => (current === 'preview' ? 'source' : 'preview'));
+  }, []);
+
   return (
     <div className="app">
       <aside className="sidebar" data-open={sidebarOpen ? 'true' : 'false'}>
@@ -303,6 +313,17 @@ export default function App({ initialTheme = 'light' }: AppProps) {
             {selectedPath ?? '未打开文件'}
           </div>
           <div className="toolbar-actions">
+            <button
+              type="button"
+              className="button"
+              data-view-toggle=""
+              disabled={!selectedPath}
+              aria-label={sourceMode ? '显示预览' : '显示源码'}
+              title={sourceMode ? '显示预览' : '显示源码'}
+              onClick={toggleViewMode}
+            >
+              {sourceMode ? '预览' : '源码'}
+            </button>
             <button type="button" className="button" disabled={!selectedPath} onClick={openFind}>
               查找
             </button>
@@ -310,8 +331,8 @@ export default function App({ initialTheme = 'light' }: AppProps) {
               type="button"
               className="button"
               data-outline-toggle=""
-              data-active={outlineOpen ? 'true' : undefined}
-              disabled={!selectedPath}
+              data-active={outlineOpen && !sourceMode ? 'true' : undefined}
+              disabled={!selectedPath || sourceMode}
               onClick={() => setOutlineOpen((open) => !open)}
             >
               大纲
@@ -333,19 +354,37 @@ export default function App({ initialTheme = 'light' }: AppProps) {
         )}
         <div className="content">
           {selectedPath !== null && content !== null && directory !== null ? (
-            <Preview
-              key={selectedPath}
-              content={content}
-              filePath={selectedPath}
-              directory={directory}
-              onOpenFile={handleOpenFileFromPreview}
-              onNotice={showNotice}
-              findOpen={findOpen}
-              findFocusNonce={findFocusNonce}
-              onFindClose={closeFind}
-              outlineOpen={outlineOpen}
-              onOutlineClose={closeOutline}
-            />
+            <>
+              <div
+                className="preview-pane"
+                data-hidden={sourceMode ? 'true' : undefined}
+                aria-hidden={sourceMode ? true : undefined}
+                inert={sourceMode ? true : undefined}
+              >
+                <Preview
+                  key={selectedPath}
+                  content={content}
+                  filePath={selectedPath}
+                  directory={directory}
+                  onOpenFile={handleOpenFileFromPreview}
+                  onNotice={showNotice}
+                  findOpen={findOpen && !sourceMode}
+                  findFocusNonce={findFocusNonce}
+                  onFindClose={closeFind}
+                  outlineOpen={outlineOpen && !sourceMode}
+                  onOutlineClose={closeOutline}
+                />
+              </div>
+              {sourceMode && (
+                <SourceView
+                  key={selectedPath}
+                  content={content}
+                  findOpen={findOpen}
+                  findFocusNonce={findFocusNonce}
+                  onFindClose={closeFind}
+                />
+              )}
+            </>
           ) : (
             <div className="empty-state">
               <p>打开一个文件夹，然后选择 Markdown 文件开始预览。</p>

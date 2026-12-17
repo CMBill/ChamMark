@@ -1,18 +1,8 @@
 import React from 'react';
 import type { HighlightResult } from '@streamdown/code';
+import { loadCodeHighlighter, type CodeLanguage } from './highlightClient';
 
-type Highlighter = typeof import('./codeHighlight')['codeHighlighter'];
-type CodeLanguage = Parameters<Highlighter['supportsLanguage']>[0];
 type HighlightState = { key: string; result: HighlightResult | null };
-
-let highlighterPromise: Promise<Highlighter> | null = null;
-
-function loadCodeHighlighter(): Promise<Highlighter> {
-  if (!highlighterPromise) {
-    highlighterPromise = import('./codeHighlight').then((module) => module.codeHighlighter);
-  }
-  return highlighterPromise;
-}
 
 /**
  * Highlight one code block in the background. The Shiki module and language
