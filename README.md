@@ -27,7 +27,10 @@ sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
 ```
 
 `.github/workflows/build.yml` 会在 `windows-latest` 与 `ubuntu-22.04` 上分别构建并上传
-NSIS 安装包与 deb / AppImage。
+NSIS 安装包与 deb / AppImage。自动构建的版本号为 `<tauri.conf.json 中的版本>-<7 位提交>`（例如
+`0.1.0-37d6d4e`），由 `scripts/ci-version.mjs` 生成并通过 `tauri build --config` 注入，上传的
+artifact 名称和安装包文件名都会带上该版本；本地执行 `pnpm desktop:build` 或 `pnpm tauri build` 仍使用
+`0.1.0` 正式版本。
 
 ### 桌面版特性
 
@@ -122,6 +125,7 @@ src-tauri/
   src/lib.rs                目录/文件读取命令、路径校验、单实例、启动参数
 fixtures/                   夹具
 scripts/make-fixtures.mjs   生成 long.md、large.md
+scripts/ci-version.mjs      为 GitHub Actions 生成带提交号的构建版本号
 ```
 
 ## 说明

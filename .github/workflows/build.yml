@@ -32,6 +32,12 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      - name: Compute CI build version
+        id: version
+        env:
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/ci-version.mjs
+
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
@@ -63,10 +69,10 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build desktop bundles
-        run: pnpm tauri build
+        run: pnpm tauri build --config '{"version":"${{ steps.version.outputs.version }}"}'
 
       - uses: actions/upload-artifact@v4
         with:
-          name: chammark-${{ matrix.artifact }}
+          name: chammark-${{ matrix.artifact }}-${{ steps.version.outputs.version }}
           path: ${{ matrix.bundles }}
           if-no-files-found: error
