@@ -42,6 +42,117 @@ export function remarkAlerts() {
   };
 }
 
+type MarkdownSourceNode = {
+  type: string;
+  value?: string;
+  position?: { start?: { offset?: number }; end?: { offset?: number } };
+  children?: MarkdownSourceNode[];
+  [key: string]: unknown;
+};
+
+const isDoubleDollarInlineMath = (node: MarkdownSourceNode, source: string): boolean => {
+  if (node.type !== 'inlineMath') return false;
+  const start = node.position?.start?.offset;
+  const end = node.position?.end?.offset;
+  if (start === undefined || end === undefined) return false;
+  const raw = source.slice(start, end);
+  return raw.startsWith('$$') && raw.endsWith('$$');
+};
+
+const displayMathNode = (node: MarkdownSourceNode): MarkdownSourceNode => {
+  const value = node.value ?? '';
+  return {
+    type: 'math',
+    meta: null,
+    value,
+    position: node.position,
+    data: {
+      hName: 'pre',
+      hChildren: [
+        {
+          type: 'element',
+          tagName: 'code',
+          properties: { className: ['language-math', 'math-display'] },
+          children: [{ type: 'text', value }],
+        },
+      ],
+    },
+  };
+};
+
+const trimParagraphContent = (nodes: MarkdownSourceNode[]): MarkdownSourceNode[] => {
+  const result = [...nodes];
+  while (result.length > 0 && result[0].type === 'text') {
+    const value = (result[0].value ?? '').replace(/^\s+/, '');
+    if (value) {
+      result[0] = { ...result[0], value };
+      break;
+    }
+    result.shift();
+  }
+  while (result.length > 0) {
+    const last = result[result.length - 1];
+    if (last.type !== 'text') break;
+    const value = (last.value ?? '').replace(/\s+$/, '');
+    if (value) {
+      result[result.length - 1] = { ...last, value };
+      break;
+    }
+    result.pop();
+  }
+  while (result.length > 0 && result[0].type === 'break') result.shift();
+  while (result.length > 0 && result[result.length - 1].type === 'break') result.pop();
+  return result;
+};
+
+const promoteDisplayMathInParagraph = (paragraph: MarkdownSourceNode, source: string): MarkdownSourceNode[] | null => {
+  const children = paragraph.children ?? [];
+  if (!children.some((child) => isDoubleDollarInlineMath(child, source))) return null;
+  const output: MarkdownSourceNode[] = [];
+  let buffer: MarkdownSourceNode[] = [];
+  const flush = () => {
+    const trimmed = trimParagraphContent(buffer);
+    if (trimmed.length > 0) output.push({ ...paragraph, children: trimmed });
+    buffer = [];
+  };
+  for (const child of children) {
+    if (isDoubleDollarInlineMath(child, source)) {
+      flush();
+      output.push(displayMathNode(child));
+    } else {
+      buffer.push(child);
+    }
+  }
+  flush();
+  return output;
+};
+
+function promoteDisplayMath(node: MarkdownSourceNode, source: string): void {
+  if (!Array.isArray(node.children)) return;
+  const next: MarkdownSourceNode[] = [];
+  for (const child of node.children) {
+    if (child.type === 'paragraph') {
+      const replacement = promoteDisplayMathInParagraph(child, source);
+      if (replacement) {
+        next.push(...replacement);
+        continue;
+      }
+    }
+    promoteDisplayMath(child, source);
+    next.push(child);
+  }
+  node.children = next;
+}
+
+/** Only single-dollar pairs stay inline; double-dollar pairs become display math blocks. */
+export function remarkDisplayMath() {
+  return (tree: Root, file: { value?: unknown }) => {
+    const source = typeof file.value === 'string' ? file.value : '';
+    if (!source) return;
+    promoteDisplayMath(tree as unknown as MarkdownSourceNode, source);
+  };
+}
+
 // Both micromark extensions (GFM and CJK) merge strikethrough registrations, so
 // both must disable single tildes.
 export const strictTildes = { singleTilde: false } as const;
@@ -59,7 +170,11 @@ export const markdownCjk: CjkPlugin = {
   remarkPluginsAfter: [...cjk.remarkPluginsAfter.slice(0, -1), [cjkStrikethrough, strictTildes]],
 };
 
-// Both `$x$` and `$$…$$` are math.
+// Single `$x$` is inline math; `$$…$$` is promoted to display math by remarkDisplayMath.
 export const math: MathPlugin = createMathPlugin({ singleDollarTextMath: true });
 
-export const markdownRemarkPlugins: Pluggable[] = [...remarkPluginsWithoutSingleTilde, remarkAlerts];
+export const markdownRemarkPlugins: Pluggable[] = [
+  ...remarkPluginsWithoutSingleTilde,
+  remarkAlerts,
+  remarkDisplayMath,
+];

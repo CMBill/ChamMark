@@ -8,20 +8,21 @@ import { defaultRehypePlugins } from 'streamdown';
 import type { Element, Root, RootContent } from 'hast';
 import { rehypeMarkdownPolicy } from './policy';
 import { markdownSchema } from './schema';
-import { math, remarkAlerts } from './plugins';
+import { math, remarkAlerts, remarkDisplayMath } from './plugins';
 
 function render(markdown: string): Root {
   const processor = unified()
     .use(remarkParse)
     .use(remarkGfm, { singleTilde: false })
     .use(remarkAlerts)
+    .use(remarkDisplayMath)
     .use([math.remarkPlugin as never])
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(defaultRehypePlugins.raw as never)
     .use(rehypeMarkdownPolicy, { filePath: 'short/article.md' })
     .use(rehypeSanitize, markdownSchema)
     .use([math.rehypePlugin as never]);
-  return processor.runSync(processor.parse(markdown)) as Root;
+  return processor.runSync(processor.parse(markdown), markdown) as Root;
 }
 
 function elements(tree: Root | Element, predicate: (element: Element) => boolean): Element[] {
@@ -61,13 +62,30 @@ describe('math plugin', () => {
     expect(annotations(tree)).toEqual(['x', 'a^2 + b^2 = c^2']);
   });
 
-  test('keeps display math and paragraph double-dollar math unchanged', () => {
+  test('renders paragraph double-dollar math as display math', () => {
     const tree = render(
       '段落中的 $$E = mc^2$$ 公式。\n\n$$\n\\int_0^1 x^2 \\, dx = \\frac{1}{3}\n$$',
     );
     expect(katexNodes(tree)).toHaveLength(2);
-    expect(elements(tree, (element) => hasClass(element, 'katex-display'))).toHaveLength(1);
+    expect(elements(tree, (element) => hasClass(element, 'katex-display'))).toHaveLength(2);
     expect(annotations(tree)).toEqual(['E = mc^2', '\\int_0^1 x^2 \\, dx = \\frac{1}{3}']);
+    const paragraphs = elements(tree, (element) => element.tagName === 'p');
+    expect(paragraphs.map(textOf)).toEqual(['段落中的', '公式。']);
+  });
+
+  test('splits paragraphs around multiple display formulas and keeps single-dollar inline', () => {
+    const tree = render('前 $x$ 中 $$a^2$$ 与 $$b^2$$ 后。');
+    expect(katexNodes(tree)).toHaveLength(3);
+    expect(elements(tree, (element) => hasClass(element, 'katex-display'))).toHaveLength(2);
+    expect(annotations(tree)).toEqual(['x', 'a^2', 'b^2']);
+    expect(elements(tree, (element) => element.tagName === 'p')).toHaveLength(3);
+  });
+
+  test('promotes double-dollar math inside blockquotes and list items', () => {
+    const tree = render('> $$E = mc^2$$\n\n- $$x^2$$');
+    expect(katexNodes(tree)).toHaveLength(2);
+    expect(elements(tree, (element) => hasClass(element, 'katex-display'))).toHaveLength(2);
+    expect(annotations(tree)).toEqual(['E = mc^2', 'x^2']);
   });
 
   test('renders inline math in headings, lists and tables', () => {
