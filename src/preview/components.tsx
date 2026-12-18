@@ -10,6 +10,7 @@ import { renderHighlightedLine } from './codeTokens';
 import { CopyButton } from './CopyButton';
 import { tableToMarkdown } from './tableText';
 import { useCodeHighlight } from './useCodeHighlight';
+import { WrapToggleButton } from './WrapToggleButton';
 
 export type LinkActions = {
   filePath: string;
@@ -189,16 +190,28 @@ function MarkdownPre({ children }: AnyProps) {
   const { language, code } = readCodeBlock(children);
   const highlighted = useCodeHighlight(language, code);
   const actions = React.useContext(LinkActionsContext);
+  const [wrapped, setWrapped] = React.useState(false);
   return (
-    <div className="md-code-block" data-language={language}>
+    <div
+      className="md-code-block"
+      data-language={language}
+      data-wrap={wrapped ? 'true' : undefined}
+    >
       <div className="md-code-header">
         <span className="md-code-lang">{language}</span>
-        <CopyButton
-          getText={() => code}
-          label="复制代码"
-          failureMessage="无法复制代码"
-          onFailure={actions.showNotice}
-        />
+        <div className="md-block-actions">
+          <WrapToggleButton
+            wrapped={wrapped}
+            onToggle={() => setWrapped((value) => !value)}
+            label="代码"
+          />
+          <CopyButton
+            getText={() => code}
+            label="复制代码"
+            failureMessage="无法复制代码"
+            onFailure={actions.showNotice}
+          />
+        </div>
       </div>
       <pre>
         <code>{highlighted ? highlightedCodeLines(highlighted) : code}</code>
@@ -238,15 +251,23 @@ function MarkdownDiv({ children, className, node, ...rest }: AnyProps) {
 function MarkdownTable({ children, node: _node, ...rest }: AnyProps) {
   const tableRef = React.useRef<HTMLTableElement | null>(null);
   const actions = React.useContext(LinkActionsContext);
+  const [wrapped, setWrapped] = React.useState(false);
   return (
-    <div className="md-table-block">
+    <div className="md-table-block" data-wrap={wrapped ? 'true' : undefined}>
       <div className="md-table-toolbar">
-        <CopyButton
-          getText={() => (tableRef.current ? tableToMarkdown(tableRef.current) : '')}
-          label="复制表格"
-          failureMessage="无法复制表格"
-          onFailure={actions.showNotice}
-        />
+        <div className="md-block-actions">
+          <WrapToggleButton
+            wrapped={wrapped}
+            onToggle={() => setWrapped((value) => !value)}
+            label="表格"
+          />
+          <CopyButton
+            getText={() => (tableRef.current ? tableToMarkdown(tableRef.current) : '')}
+            label="复制表格"
+            failureMessage="无法复制表格"
+            onFailure={actions.showNotice}
+          />
+        </div>
       </div>
       <div className="md-table-scroll">
         <table {...rest} ref={tableRef}>

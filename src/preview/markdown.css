@@ -849,7 +849,15 @@ input {
   white-space: nowrap;
 }
 
-.markdown-content .md-copy-button {
+.markdown-content .md-block-actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.markdown-content .md-copy-button,
+.markdown-content .md-wrap-button {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -865,11 +873,13 @@ input {
   user-select: none;
 }
 
-.markdown-content .md-copy-button:hover {
+.markdown-content .md-copy-button:hover,
+.markdown-content .md-wrap-button:hover {
   color: var(--fg);
 }
 
-.markdown-content .md-copy-button:focus-visible {
+.markdown-content .md-copy-button:focus-visible,
+.markdown-content .md-wrap-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -878,11 +888,30 @@ input {
   color: var(--alert-tip);
 }
 
-.markdown-content .md-copy-icon {
+.markdown-content .md-wrap-button[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.markdown-content .md-copy-icon,
+.markdown-content .md-wrap-icon {
   display: block;
   flex: none;
+}
+
+.markdown-content .md-copy-icon {
   width: 13px;
   height: 13px;
+}
+
+.markdown-content .md-wrap-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.markdown-content .md-code-block[data-wrap='true'] pre,
+.markdown-content .md-code-block[data-wrap='true'] pre code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .markdown-content .md-code-block pre {
@@ -950,6 +979,18 @@ input {
   text-align: start;
   vertical-align: top;
   white-space: nowrap;
+}
+
+.markdown-content .md-table-block[data-wrap='true'] table {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.markdown-content .md-table-block[data-wrap='true'] th,
+.markdown-content .md-table-block[data-wrap='true'] td {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .markdown-content th[align='center'],

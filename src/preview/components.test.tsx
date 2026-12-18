@@ -61,10 +61,15 @@ describe('markdownComponents', () => {
     );
     expect(html).toContain('class="md-code-header"');
     expect(html).toContain('class="md-code-lang">bash</span>');
+    expect(html).toContain('class="md-block-actions"');
+    expect(html).toContain('class="md-wrap-button"');
+    expect(html).toContain('aria-label="开启代码自动换行"');
+    expect(html).toContain('aria-pressed="false"');
     expect(html).toContain('class="md-copy-button"');
     expect(html).toContain('aria-label="复制代码"');
     expect(html).toContain('class="md-copy-icon"');
     expect(html).not.toContain('复制</span>');
+    expect(html.indexOf('md-wrap-button')).toBeLessThan(html.indexOf('md-copy-button'));
     expect(html).toContain('echo &quot;hello&quot;');
   });
 
@@ -111,8 +116,10 @@ describe('markdownComponents', () => {
     );
     expect(html).toContain('class="md-table-block"');
     expect(html).toContain('class="md-table-toolbar"');
+    expect(html).toContain('aria-label="开启表格自动换行"');
     expect(html).toContain('aria-label="复制表格"');
     expect(html).toContain('class="md-table-scroll"');
+    expect(html.indexOf('md-wrap-button')).toBeLessThan(html.indexOf('md-copy-button'));
     expect(html.indexOf('md-table-toolbar')).toBeLessThan(html.indexOf('md-table-scroll'));
     expect(html).toContain('<th>列</th>');
     expect(html).toContain('<td>值</td>');

@@ -3,7 +3,8 @@ import { findMatchRanges, locateMatch, type TextPiece } from './findRanges';
 import { MARKDOWN_CONTENT, type MarkdownWindow } from './window';
 
 const SEARCH_DEBOUNCE_MS = 120;
-const SKIP_ANCESTOR_SELECTOR = 'svg, script, style, template, .katex-mathml, .md-copy-button';
+const SKIP_ANCESTOR_SELECTOR =
+  'svg, script, style, template, .katex-mathml, .md-copy-button, .md-wrap-button';
 const SEARCH_LINE_SELECTOR = '.md-code-line, .source-line';
 const HIGHLIGHT_ALL = 'md-find';
 const HIGHLIGHT_CURRENT = 'md-find-current';
