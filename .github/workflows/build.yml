@@ -69,7 +69,7 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build desktop bundles
-        run: pnpm tauri build --config '{"version":"${{ steps.version.outputs.version }}"}'
+        run: pnpm tauri build --config "${{ steps.version.outputs.config_path }}"
 
       - uses: actions/upload-artifact@v4
         with:

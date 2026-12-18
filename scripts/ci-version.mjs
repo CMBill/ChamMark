@@ -1,4 +1,6 @@
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 function fail(message) {
@@ -25,8 +27,8 @@ if (!/^[0-9a-f]{7,40}$/.test(sha)) {
 }
 
 const shortSha = sha.slice(0, 7);
-const configPath = fileURLToPath(new URL('../src-tauri/tauri.conf.json', import.meta.url));
-const config = JSON.parse(readFileSync(configPath, 'utf8'));
+const baseConfigPath = fileURLToPath(new URL('../src-tauri/tauri.conf.json', import.meta.url));
+const config = JSON.parse(readFileSync(baseConfigPath, 'utf8'));
 const baseVersion = typeof config.version === 'string' ? config.version.split('+')[0] : '';
 if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(baseVersion)) {
   fail(`Invalid base version in src-tauri/tauri.conf.json: ${JSON.stringify(config.version)}`);
@@ -34,10 +36,16 @@ if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(baseVersion)) {
 
 const version = `${baseVersion}-${shortSha}`;
 
+// Write a real config file instead of passing JSON on the command line:
+// PowerShell strips embedded double quotes from native-command arguments.
+const configFile = join(process.env.RUNNER_TEMP || tmpdir(), 'chammark-tauri-ci-config.json');
+writeFileSync(configFile, `${JSON.stringify({ version }, null, 2)}\n`);
+const overrideConfigPath = configFile.replace(/\\/g, '/');
+
 if (process.env.GITHUB_OUTPUT) {
   appendFileSync(
     process.env.GITHUB_OUTPUT,
-    `version=${version}\nshort_sha=${shortSha}\nbase_version=${baseVersion}\n`,
+    `version=${version}\nshort_sha=${shortSha}\nbase_version=${baseVersion}\nconfig_path=${overrideConfigPath}\n`,
   );
 }
 
