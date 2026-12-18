@@ -8,7 +8,7 @@ import { defaultRehypePlugins } from 'streamdown';
 import type { Element, Root, RootContent } from 'hast';
 import { rehypeMarkdownPolicy } from './policy';
 import { markdownSchema } from './schema';
-import { math, remarkAlerts, remarkDisplayMath } from './plugins';
+import { math, rehypeDisplayMathBlock, remarkAlerts, remarkDisplayMath } from './plugins';
 
 function render(markdown: string): Root {
   const processor = unified()
@@ -21,6 +21,7 @@ function render(markdown: string): Root {
     .use(defaultRehypePlugins.raw as never)
     .use(rehypeMarkdownPolicy, { filePath: 'short/article.md' })
     .use(rehypeSanitize, markdownSchema)
+    .use(rehypeDisplayMathBlock)
     .use([math.rehypePlugin as never]);
   return processor.runSync(processor.parse(markdown), markdown) as Root;
 }
@@ -86,6 +87,20 @@ describe('math plugin', () => {
     expect(katexNodes(tree)).toHaveLength(2);
     expect(elements(tree, (element) => hasClass(element, 'katex-display'))).toHaveLength(2);
     expect(annotations(tree)).toEqual(['E = mc^2', 'x^2']);
+  });
+
+  test('wraps display math with its TeX source while leaving inline math unwrapped', () => {
+    const tree = render(
+      '前文\n\n$$\n\\begin{aligned}\na &= b \\\\\nc &= d\n\\end{aligned}\n$$\n\n段落中的 $$E = mc^2$$ 公式，行内 $x$。',
+    );
+    const blocks = elements(tree, (element) => hasClass(element, 'md-math-block'));
+    expect(blocks).toHaveLength(2);
+    expect(blocks.map((block) => block.properties['data-math-source'])).toEqual([
+      '\\begin{aligned}\na &= b \\\\\nc &= d\n\\end{aligned}',
+      'E = mc^2',
+    ]);
+    expect(blocks.every((block) => elements(block, (element) => hasClass(element, 'katex-display')).length === 1)).toBe(true);
+    expect(katexNodes(tree)).toHaveLength(3);
   });
 
   test('renders inline math in headings, lists and tables', () => {

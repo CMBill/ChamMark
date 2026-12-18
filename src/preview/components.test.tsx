@@ -68,6 +68,29 @@ describe('markdownComponents', () => {
     expect(html).toContain('echo &quot;hello&quot;');
   });
 
+  test('adds a copy button above a display math block with its TeX source', () => {
+    const Div = markdownComponents.div as React.ComponentType<{
+      children?: React.ReactNode;
+      className?: string;
+      node?: { properties?: Record<string, unknown> };
+    }>;
+    const html = renderToStaticMarkup(
+      React.createElement(
+        Div,
+        {
+          className: 'md-math-block',
+          node: { properties: { 'data-math-source': 'E = mc^2' } },
+        },
+        React.createElement('span', { className: 'katex-display' }, '公式'),
+      ),
+    );
+    expect(html).toContain('class="md-math-block"');
+    expect(html).not.toContain('md-math-toolbar');
+    expect(html).toContain('aria-label="复制公式"');
+    expect(html).toContain('class="katex-display"');
+    expect(html).toContain('class="md-copy-button"');
+  });
+
   test('places a table copy button above the top-right of the table', () => {
     const Table = markdownComponents.table as React.ComponentType<{ children?: React.ReactNode }>;
     const html = renderToStaticMarkup(

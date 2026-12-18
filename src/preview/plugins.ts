@@ -4,7 +4,7 @@ import { cjk } from '@streamdown/cjk';
 import { createMathPlugin } from '@streamdown/math';
 import { defaultRemarkPlugins, type CjkPlugin, type MathPlugin } from 'streamdown';
 import type { Blockquote, Root, RootContent } from 'mdast';
-import type { Properties } from 'hast';
+import type { Element, Properties, Root as HastRoot, RootContent as HastRootContent } from 'hast';
 import type { Plugin, Pluggable } from 'unified';
 
 export const MARKDOWN_ALERT_KINDS = ['note', 'tip', 'important', 'warning', 'caution'] as const;
@@ -169,6 +169,59 @@ export const markdownCjk: CjkPlugin = {
   ...cjk,
   remarkPluginsAfter: [...cjk.remarkPluginsAfter.slice(0, -1), [cjkStrikethrough, strictTildes]],
 };
+
+const hasElementClass = (element: Element, name: string): boolean => {
+  const className = element.properties.className;
+  return Array.isArray(className)
+    ? className.some((value) => String(value) === name)
+    : className === name;
+};
+
+const hastText = (node: HastRootContent): string => {
+  if (node.type === 'text') return node.value;
+  if (node.type === 'element') return node.children.map((child) => hastText(child as HastRootContent)).join('');
+  return '';
+};
+
+const isDisplayMathPre = (element: Element): boolean =>
+  element.tagName === 'pre' &&
+  element.children.some(
+    (child) =>
+      child.type === 'element' &&
+      child.tagName === 'code' &&
+      hasElementClass(child, 'language-math'),
+  );
+
+const wrapDisplayMath = (node: HastRoot | Element): void => {
+  if (!('children' in node) || !Array.isArray(node.children)) return;
+  const next: HastRootContent[] = [];
+  for (const child of node.children as HastRootContent[]) {
+    if (child.type === 'element' && isDisplayMathPre(child)) {
+      const source = hastText(child).trim();
+      next.push({
+        type: 'element',
+        tagName: 'div',
+        properties: { className: ['md-math-block'], 'data-math-source': source },
+        children: [child],
+      });
+      continue;
+    }
+    if (child.type === 'element') wrapDisplayMath(child);
+    next.push(child);
+  }
+  node.children = next as never;
+};
+
+/**
+ * Wrap display math (`pre > code.language-math`) in a container carrying its
+ * TeX source so the preview can render a copy button. Runs after sanitizing
+ * and before the KaTeX rehype plugin replaces the code block.
+ */
+export function rehypeDisplayMathBlock() {
+  return (tree: HastRoot) => {
+    wrapDisplayMath(tree);
+  };
+}
 
 // Single `$x$` is inline math; `$$…$$` is promoted to display math by remarkDisplayMath.
 export const math: MathPlugin = createMathPlugin({ singleDollarTextMath: true });

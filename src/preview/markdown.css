@@ -1066,6 +1066,22 @@ input {
 }
 
 /* Math (KaTeX) */
+.markdown-content .md-math-block {
+  position: relative;
+  margin-block: 16px;
+}
+
+.markdown-content .md-math-block > .katex-display {
+  margin-block: 0;
+  padding-inline: 28px;
+}
+
+.markdown-content .md-math-block > .md-copy-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
 .markdown-content .katex-display {
   margin-block: 16px;
   padding: 2px 0;

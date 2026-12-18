@@ -211,6 +211,30 @@ function MarkdownStrong({ children, node: _node, ...rest }: AnyProps) {
   return <strong {...rest}>{children}</strong>;
 }
 
+function MarkdownDiv({ children, className, node, ...rest }: AnyProps) {
+  const actions = React.useContext(LinkActionsContext);
+  if (className === 'md-math-block') {
+    const source = node?.properties?.['data-math-source'];
+    const mathSource = typeof source === 'string' ? source : '';
+    return (
+      <div className="md-math-block">
+        {children}
+        <CopyButton
+          getText={() => mathSource}
+          label="复制公式"
+          failureMessage="无法复制公式"
+          onFailure={actions.showNotice}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className={className} {...rest}>
+      {children}
+    </div>
+  );
+}
+
 function MarkdownTable({ children, node: _node, ...rest }: AnyProps) {
   const tableRef = React.useRef<HTMLTableElement | null>(null);
   const actions = React.useContext(LinkActionsContext);
@@ -295,6 +319,7 @@ export const markdownComponents = {
   code: MarkdownCode,
   pre: MarkdownPre,
   strong: MarkdownStrong,
+  div: MarkdownDiv,
   table: MarkdownTable,
   blockquote: MarkdownBlockquote,
 } as unknown as Components;

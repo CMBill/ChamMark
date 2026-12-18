@@ -2,7 +2,7 @@ import React from 'react';
 import { Streamdown, defaultRehypePlugins, type StreamdownProps } from 'streamdown';
 import rehypeSanitize from 'rehype-sanitize';
 import { splitFrontmatter, type Frontmatter, type FrontmatterValue } from './frontmatter';
-import { markdownCjk, markdownRemarkPlugins, math } from './plugins';
+import { markdownCjk, markdownRemarkPlugins, math, rehypeDisplayMathBlock } from './plugins';
 import { rehypeMarkdownPolicy } from './policy';
 import { markdownSchema } from './schema';
 import { LinkActionsContext, markdownComponents, type LinkActions } from './components';
@@ -75,6 +75,7 @@ export function MarkdownView({ content, filePath, blockWindow, actions }: Markdo
       defaultRehypePlugins.raw,
       [rehypeMarkdownPolicy, { filePath }],
       [rehypeSanitize, markdownSchema],
+      rehypeDisplayMathBlock,
     ],
     [filePath],
   );
