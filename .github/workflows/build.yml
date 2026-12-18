@@ -21,13 +21,13 @@ jobs:
               src-tauri/target/release/bundle/appimage/*.AppImage
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
@@ -71,7 +71,7 @@ jobs:
       - name: Build desktop bundles
         run: pnpm tauri build --config "${{ steps.version.outputs.config_path }}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: chammark-${{ matrix.artifact }}-${{ steps.version.outputs.version }}
           path: ${{ matrix.bundles }}
