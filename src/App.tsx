@@ -10,6 +10,7 @@ import {
 } from './desktop/tauri';
 import { listMarkdownFiles, pickDirectory, readFileByPath } from './files/directory';
 import { Preview } from './preview/Preview';
+import { ScrollSync } from './preview/scrollSync';
 import { SourceView } from './preview/SourceView';
 
 export type Theme = 'light' | 'dark';
@@ -35,12 +36,13 @@ export default function App({ initialTheme = 'light' }: AppProps) {
   const [outlineOpen, setOutlineOpen] = React.useState(false);
   const [mode, setMode] = React.useState<SourceMode>(null);
   const [viewMode, setViewMode] = React.useState<ViewMode>('preview');
+  const [splitSwapped, setSplitSwapped] = React.useState(false);
   const previewVisible = viewMode !== 'source';
   const sourceVisible = viewMode !== 'preview';
 
   const loadTokenRef = React.useRef(0);
   const noticeIdRef = React.useRef(0);
-  const sourceScrollPositionsRef = React.useRef<Map<string, number>>(new Map());
+  const scrollProgressRef = React.useRef<Map<string, number>>(new Map());
   const directoryRef = React.useRef<FileSystemDirectoryHandle | null>(null);
   directoryRef.current = directory;
   const selectedPathRef = React.useRef<string | null>(null);
@@ -262,10 +264,31 @@ export default function App({ initialTheme = 'light' }: AppProps) {
     setViewMode(next);
   }, []);
 
-  const saveSourceScrollPosition = React.useCallback((scrollTop: number) => {
-    const path = selectedPathRef.current;
-    if (path !== null) sourceScrollPositionsRef.current.set(path, scrollTop);
-  }, []);
+  const selectSplitMode = React.useCallback(() => {
+    if (viewMode === 'split') {
+      setSplitSwapped((swapped) => !swapped);
+      return;
+    }
+    selectViewMode('split');
+  }, [selectViewMode, viewMode]);
+
+  const scrollSync = React.useMemo(() => {
+    const path = selectedPath;
+    return new ScrollSync(path !== null ? scrollProgressRef.current.get(path) ?? 0 : 0, (progress) => {
+      if (path !== null) scrollProgressRef.current.set(path, progress);
+    });
+  }, [selectedPath]);
+
+  React.useEffect(() => {
+    let second = 0;
+    const first = window.requestAnimationFrame(() => {
+      second = window.requestAnimationFrame(() => scrollSync.realign());
+    });
+    return () => {
+      window.cancelAnimationFrame(first);
+      window.cancelAnimationFrame(second);
+    };
+  }, [scrollSync, viewMode]);
 
   return (
     <div className="app">
@@ -349,8 +372,10 @@ export default function App({ initialTheme = 'light' }: AppProps) {
                 data-view-toggle="split"
                 data-active={viewMode === 'split' ? 'true' : undefined}
                 aria-pressed={viewMode === 'split'}
+                aria-label={viewMode === 'split' ? '切换分栏左右位置' : '源码与预览分栏显示'}
+                title={viewMode === 'split' ? '切换源码与预览左右位置' : undefined}
                 disabled={!selectedPath}
-                onClick={() => selectViewMode('split')}
+                onClick={selectSplitMode}
               >
                 分栏
               </button>
@@ -383,7 +408,11 @@ export default function App({ initialTheme = 'light' }: AppProps) {
             {notice.text}
           </div>
         )}
-        <div className="content" data-layout={viewMode}>
+        <div
+          className="content"
+          data-layout={viewMode}
+          data-split-swapped={splitSwapped ? 'true' : undefined}
+        >
           {selectedPath !== null && content !== null && directory !== null ? (
             <>
               {sourceVisible && (
@@ -393,8 +422,7 @@ export default function App({ initialTheme = 'light' }: AppProps) {
                   findOpen={findOpen && viewMode === 'source'}
                   findFocusNonce={findFocusNonce}
                   onFindClose={closeFind}
-                  initialScrollTop={sourceScrollPositionsRef.current.get(selectedPath) ?? 0}
-                  onScrollTopChange={saveSourceScrollPosition}
+                  scrollSync={scrollSync}
                 />
               )}
               <div
@@ -415,6 +443,7 @@ export default function App({ initialTheme = 'light' }: AppProps) {
                   onFindClose={closeFind}
                   outlineOpen={outlineOpen && previewVisible}
                   onOutlineClose={closeOutline}
+                  scrollSync={scrollSync}
                 />
               </div>
             </>

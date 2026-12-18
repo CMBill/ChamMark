@@ -6,6 +6,7 @@ import { scrollToFragment as jumpToFragment } from './headings';
 import type { LinkActions } from './components';
 import { FindBar } from './find';
 import { OutlinePanel } from './outline';
+import type { ScrollSync } from './scrollSync';
 
 const LARGE_FILE_CHARACTERS = 512000;
 
@@ -49,6 +50,7 @@ export type PreviewProps = {
   onFindClose: () => void;
   outlineOpen: boolean;
   onOutlineClose: () => void;
+  scrollSync?: ScrollSync;
 };
 
 export function Preview({
@@ -62,6 +64,7 @@ export function Preview({
   onFindClose,
   outlineOpen,
   onOutlineClose,
+  scrollSync,
 }: PreviewProps) {
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const blockWindow = React.useMemo(() => new MarkdownWindow(), []);
@@ -72,8 +75,12 @@ export function Preview({
     if (!scroller) return;
     scroller.scrollTop = 0;
     assets.attach(scroller);
-    return () => assets.dispose();
-  }, [assets]);
+    const unregister = scrollSync?.register(scroller);
+    return () => {
+      unregister?.();
+      assets.dispose();
+    };
+  }, [assets, scrollSync]);
 
   const actions = React.useMemo<LinkActions>(
     () => ({

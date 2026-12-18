@@ -336,12 +336,24 @@ input {
   min-height: 0;
 }
 
+.content[data-layout='split'] > .source-view {
+  z-index: 0;
+  order: 1;
+}
+
 .content[data-layout='split'] > .preview-pane {
+  order: 2;
   border-left: 1px solid var(--border);
 }
 
-.content[data-layout='split'] > .source-view {
-  z-index: 0;
+.content[data-layout='split'][data-split-swapped='true'] > .source-view {
+  order: 2;
+  border-left: 1px solid var(--border);
+}
+
+.content[data-layout='split'][data-split-swapped='true'] > .preview-pane {
+  order: 1;
+  border-left: 0;
 }
 
 .preview-pane {
