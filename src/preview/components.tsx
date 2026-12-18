@@ -7,6 +7,8 @@ import { basenameOf, resolveFromFile } from '../files/paths';
 import { AssetStoreContext } from './assets';
 import { readCodeBlock } from './codeText';
 import { renderHighlightedLine } from './codeTokens';
+import { CopyButton } from './CopyButton';
+import { tableToMarkdown } from './tableText';
 import { useCodeHighlight } from './useCodeHighlight';
 
 export type LinkActions = {
@@ -186,9 +188,18 @@ function highlightedCodeLines(result: HighlightResult): React.ReactNode {
 function MarkdownPre({ children }: AnyProps) {
   const { language, code } = readCodeBlock(children);
   const highlighted = useCodeHighlight(language, code);
+  const actions = React.useContext(LinkActionsContext);
   return (
     <div className="md-code-block" data-language={language}>
-      <span className="md-code-lang">{language}</span>
+      <div className="md-code-header">
+        <span className="md-code-lang">{language}</span>
+        <CopyButton
+          getText={() => code}
+          label="复制代码"
+          failureMessage="无法复制代码"
+          onFailure={actions.showNotice}
+        />
+      </div>
       <pre>
         <code>{highlighted ? highlightedCodeLines(highlighted) : code}</code>
       </pre>
@@ -201,9 +212,23 @@ function MarkdownStrong({ children, node: _node, ...rest }: AnyProps) {
 }
 
 function MarkdownTable({ children, node: _node, ...rest }: AnyProps) {
+  const tableRef = React.useRef<HTMLTableElement | null>(null);
+  const actions = React.useContext(LinkActionsContext);
   return (
-    <div className="md-table-scroll">
-      <table {...rest}>{children}</table>
+    <div className="md-table-block">
+      <div className="md-table-toolbar">
+        <CopyButton
+          getText={() => (tableRef.current ? tableToMarkdown(tableRef.current) : '')}
+          label="复制表格"
+          failureMessage="无法复制表格"
+          onFailure={actions.showNotice}
+        />
+      </div>
+      <div className="md-table-scroll">
+        <table {...rest} ref={tableRef}>
+          {children}
+        </table>
+      </div>
     </div>
   );
 }

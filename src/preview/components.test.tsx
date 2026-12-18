@@ -49,4 +49,49 @@ describe('markdownComponents', () => {
     expect(html).toContain('data-alert="tip"');
     expect(html).toContain('<span>Tip</span>');
   });
+
+  test('adds a copy button to the right of the code block language bar', () => {
+    const Pre = markdownComponents.pre as React.ComponentType<{ children?: React.ReactNode }>;
+    const html = renderToStaticMarkup(
+      React.createElement(
+        Pre,
+        null,
+        React.createElement('code', { className: 'language-bash' }, 'echo "hello"\n'),
+      ),
+    );
+    expect(html).toContain('class="md-code-header"');
+    expect(html).toContain('class="md-code-lang">bash</span>');
+    expect(html).toContain('class="md-copy-button"');
+    expect(html).toContain('aria-label="复制代码"');
+    expect(html).toContain('class="md-copy-icon"');
+    expect(html).not.toContain('复制</span>');
+    expect(html).toContain('echo &quot;hello&quot;');
+  });
+
+  test('places a table copy button above the top-right of the table', () => {
+    const Table = markdownComponents.table as React.ComponentType<{ children?: React.ReactNode }>;
+    const html = renderToStaticMarkup(
+      React.createElement(
+        Table,
+        null,
+        React.createElement(
+          'thead',
+          null,
+          React.createElement('tr', null, React.createElement('th', null, '列')),
+        ),
+        React.createElement(
+          'tbody',
+          null,
+          React.createElement('tr', null, React.createElement('td', null, '值')),
+        ),
+      ),
+    );
+    expect(html).toContain('class="md-table-block"');
+    expect(html).toContain('class="md-table-toolbar"');
+    expect(html).toContain('aria-label="复制表格"');
+    expect(html).toContain('class="md-table-scroll"');
+    expect(html.indexOf('md-table-toolbar')).toBeLessThan(html.indexOf('md-table-scroll'));
+    expect(html).toContain('<th>列</th>');
+    expect(html).toContain('<td>值</td>');
+  });
 });

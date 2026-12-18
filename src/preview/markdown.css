@@ -828,15 +828,61 @@ input {
   overflow: hidden;
 }
 
-.markdown-content .md-code-lang {
-  display: block;
-  padding: 4px 12px;
+.markdown-content .md-code-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px 2px 12px;
   border-bottom: 1px solid var(--border);
   background: var(--code-header-bg);
+}
+
+.markdown-content .md-code-lang {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   color: var(--muted-fg);
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.markdown-content .md-copy-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted-fg);
+  cursor: pointer;
+  user-select: none;
+}
+
+.markdown-content .md-copy-button:hover {
+  color: var(--fg);
+}
+
+.markdown-content .md-copy-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.markdown-content .md-copy-button[data-copied='true'] {
+  color: var(--alert-tip);
+}
+
+.markdown-content .md-copy-icon {
+  display: block;
+  flex: none;
+  width: 13px;
+  height: 13px;
 }
 
 .markdown-content .md-code-block pre {
@@ -874,8 +920,17 @@ input {
 }
 
 /* Tables */
-.markdown-content .md-table-scroll {
+.markdown-content .md-table-block {
   margin-block: 16px;
+}
+
+.markdown-content .md-table-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: 6px;
+}
+
+.markdown-content .md-table-scroll {
   max-width: 100%;
   overflow-x: auto;
 }
