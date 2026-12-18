@@ -16,7 +16,7 @@ export type Theme = 'light' | 'dark';
 
 type Notice = { id: number; text: string };
 type SourceMode = 'folder' | 'file' | null;
-type ViewMode = 'preview' | 'source';
+type ViewMode = 'preview' | 'source' | 'split';
 
 export type AppProps = {
   initialTheme?: Theme;
@@ -35,7 +35,8 @@ export default function App({ initialTheme = 'light' }: AppProps) {
   const [outlineOpen, setOutlineOpen] = React.useState(false);
   const [mode, setMode] = React.useState<SourceMode>(null);
   const [viewMode, setViewMode] = React.useState<ViewMode>('preview');
-  const sourceMode = viewMode === 'source';
+  const previewVisible = viewMode !== 'source';
+  const sourceVisible = viewMode !== 'preview';
 
   const loadTokenRef = React.useRef(0);
   const noticeIdRef = React.useRef(0);
@@ -254,10 +255,10 @@ export default function App({ initialTheme = 'light' }: AppProps) {
     setTheme((current) => (current === 'dark' ? 'light' : 'dark'));
   }, []);
 
-  const toggleViewMode = React.useCallback(() => {
+  const selectViewMode = React.useCallback((next: ViewMode) => {
     setFindOpen(false);
     setOutlineOpen(false);
-    setViewMode((current) => (current === 'preview' ? 'source' : 'preview'));
+    setViewMode(next);
   }, []);
 
   return (
@@ -313,17 +314,41 @@ export default function App({ initialTheme = 'light' }: AppProps) {
             {selectedPath ?? '未打开文件'}
           </div>
           <div className="toolbar-actions">
-            <button
-              type="button"
-              className="button"
-              data-view-toggle=""
-              disabled={!selectedPath}
-              aria-label={sourceMode ? '显示预览' : '显示源码'}
-              title={sourceMode ? '显示预览' : '显示源码'}
-              onClick={toggleViewMode}
-            >
-              {sourceMode ? '预览' : '源码'}
-            </button>
+            <div className="view-switch" role="group" aria-label="视图模式">
+              <button
+                type="button"
+                className="button"
+                data-view-toggle="preview"
+                data-active={viewMode === 'preview' ? 'true' : undefined}
+                aria-pressed={viewMode === 'preview'}
+                disabled={!selectedPath}
+                onClick={() => selectViewMode('preview')}
+              >
+                预览
+              </button>
+              <button
+                type="button"
+                className="button"
+                data-view-toggle="source"
+                data-active={viewMode === 'source' ? 'true' : undefined}
+                aria-pressed={viewMode === 'source'}
+                disabled={!selectedPath}
+                onClick={() => selectViewMode('source')}
+              >
+                源码
+              </button>
+              <button
+                type="button"
+                className="button"
+                data-view-toggle="split"
+                data-active={viewMode === 'split' ? 'true' : undefined}
+                aria-pressed={viewMode === 'split'}
+                disabled={!selectedPath}
+                onClick={() => selectViewMode('split')}
+              >
+                分栏
+              </button>
+            </div>
             <button type="button" className="button" disabled={!selectedPath} onClick={openFind}>
               查找
             </button>
@@ -331,8 +356,8 @@ export default function App({ initialTheme = 'light' }: AppProps) {
               type="button"
               className="button"
               data-outline-toggle=""
-              data-active={outlineOpen && !sourceMode ? 'true' : undefined}
-              disabled={!selectedPath || sourceMode}
+              data-active={outlineOpen && previewVisible ? 'true' : undefined}
+              disabled={!selectedPath || !previewVisible}
               onClick={() => setOutlineOpen((open) => !open)}
             >
               大纲
@@ -352,14 +377,23 @@ export default function App({ initialTheme = 'light' }: AppProps) {
             {notice.text}
           </div>
         )}
-        <div className="content">
+        <div className="content" data-layout={viewMode}>
           {selectedPath !== null && content !== null && directory !== null ? (
             <>
+              {sourceVisible && (
+                <SourceView
+                  key={selectedPath}
+                  content={content}
+                  findOpen={findOpen && viewMode === 'source'}
+                  findFocusNonce={findFocusNonce}
+                  onFindClose={closeFind}
+                />
+              )}
               <div
                 className="preview-pane"
-                data-hidden={sourceMode ? 'true' : undefined}
-                aria-hidden={sourceMode ? true : undefined}
-                inert={sourceMode ? true : undefined}
+                data-hidden={!previewVisible ? 'true' : undefined}
+                aria-hidden={!previewVisible ? true : undefined}
+                inert={!previewVisible ? true : undefined}
               >
                 <Preview
                   key={selectedPath}
@@ -368,22 +402,13 @@ export default function App({ initialTheme = 'light' }: AppProps) {
                   directory={directory}
                   onOpenFile={handleOpenFileFromPreview}
                   onNotice={showNotice}
-                  findOpen={findOpen && !sourceMode}
+                  findOpen={findOpen && previewVisible}
                   findFocusNonce={findFocusNonce}
                   onFindClose={closeFind}
-                  outlineOpen={outlineOpen && !sourceMode}
+                  outlineOpen={outlineOpen && previewVisible}
                   onOutlineClose={closeOutline}
                 />
               </div>
-              {sourceMode && (
-                <SourceView
-                  key={selectedPath}
-                  content={content}
-                  findOpen={findOpen}
-                  findFocusNonce={findFocusNonce}
-                  onFindClose={closeFind}
-                />
-              )}
             </>
           ) : (
             <div className="empty-state">

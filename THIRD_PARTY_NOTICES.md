@@ -28,6 +28,20 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Bundled fonts
+
+ChamMark bundles unmodified copies of the HarmonyOS Sans SC fonts
+(`HarmonyOS_Sans_SC_Regular.ttf` and `HarmonyOS_Sans_SC_Bold.ttf`) and the
+Maple Mono NF CN font (`MapleMono-NF-CN-Regular.ttf`) in `src/preview/fonts/`.
+
+- **HarmonyOS Sans SC** — Copyright 2021 Huawei Device Co., Ltd. Licensed under
+  the HarmonyOS Sans Fonts License Agreement. The full agreement is included at
+  `public/licenses/HarmonyOS-Sans-LICENSE.txt`.
+- **Maple Mono NF CN** — Copyright 2022 The Maple Mono Project Authors
+  (<https://github.com/subframe7536/maple-font>). Licensed under the SIL Open
+  Font License, Version 1.1. The full license is included at
+  `public/licenses/Maple-Mono-LICENSE.txt`.
+
 The GitHub alert icons in `src/preview/components.tsx` are from
 [@primer/octicons](https://github.com/primer/octicons).
 
