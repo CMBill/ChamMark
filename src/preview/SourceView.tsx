@@ -9,13 +9,39 @@ export type SourceViewProps = {
   findOpen: boolean;
   findFocusNonce: number;
   onFindClose: () => void;
+  initialScrollTop?: number;
+  onScrollTopChange?: (scrollTop: number) => void;
 };
 
 /** Read-only raw Markdown source, including frontmatter and math delimiters. */
-export function SourceView({ content, findOpen, findFocusNonce, onFindClose }: SourceViewProps) {
+export function SourceView({
+  content,
+  findOpen,
+  findFocusNonce,
+  onFindClose,
+  initialScrollTop = 0,
+  onScrollTopChange,
+}: SourceViewProps) {
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const displayContent = stripFinalLineBreak(content);
   const highlighted = useSourceHighlight(displayContent);
+  const initialScrollTopRef = React.useRef(initialScrollTop);
+  const onScrollTopChangeRef = React.useRef(onScrollTopChange);
+  onScrollTopChangeRef.current = onScrollTopChange;
+
+  React.useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    scroller.scrollTop = initialScrollTopRef.current;
+    const handleScroll = () => {
+      onScrollTopChangeRef.current?.(scroller.scrollTop);
+    };
+    scroller.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener('scroll', handleScroll);
+      onScrollTopChangeRef.current?.(scroller.scrollTop);
+    };
+  }, []);
 
   return (
     <div className="source-view" role="region" aria-label="Markdown 源码">

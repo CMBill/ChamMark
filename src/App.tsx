@@ -40,6 +40,7 @@ export default function App({ initialTheme = 'light' }: AppProps) {
 
   const loadTokenRef = React.useRef(0);
   const noticeIdRef = React.useRef(0);
+  const sourceScrollPositionsRef = React.useRef<Map<string, number>>(new Map());
   const directoryRef = React.useRef<FileSystemDirectoryHandle | null>(null);
   directoryRef.current = directory;
   const selectedPathRef = React.useRef<string | null>(null);
@@ -261,6 +262,11 @@ export default function App({ initialTheme = 'light' }: AppProps) {
     setViewMode(next);
   }, []);
 
+  const saveSourceScrollPosition = React.useCallback((scrollTop: number) => {
+    const path = selectedPathRef.current;
+    if (path !== null) sourceScrollPositionsRef.current.set(path, scrollTop);
+  }, []);
+
   return (
     <div className="app">
       <aside className="sidebar" data-open={sidebarOpen ? 'true' : 'false'}>
@@ -387,6 +393,8 @@ export default function App({ initialTheme = 'light' }: AppProps) {
                   findOpen={findOpen && viewMode === 'source'}
                   findFocusNonce={findFocusNonce}
                   onFindClose={closeFind}
+                  initialScrollTop={sourceScrollPositionsRef.current.get(selectedPath) ?? 0}
+                  onScrollTopChange={saveSourceScrollPosition}
                 />
               )}
               <div
